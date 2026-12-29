@@ -758,6 +758,7 @@ class FFmpegMetadataPP(FFmpegPostProcessor):
         add('season_number')
         add('episode_id', ('episode', 'episode_id'))
         add('episode_sort', 'episode_number')
+        add('creation_time')
         if 'embed-metadata' in self.get_param('compat_opts', []):
             add('comment', 'description')
             metadata['common'].pop('synopsis', None)
@@ -1096,7 +1097,7 @@ class FFmpegThumbnailsConvertorPP(FFmpegPostProcessor):
         self.to_screen(f'Converting thumbnail "{thumbnail_filename}" to {target_ext}')
         _, source_ext = os.path.splitext(thumbnail_filename)
         self.real_run_ffmpeg(
-            [(thumbnail_filename, [] if source_ext == '.gif' else ['-f', 'image2', '-pattern_type', 'none'])],
+            [(thumbnail_filename, [] if source_ext in ('.gif', '.avif') else ['-f', 'image2', '-pattern_type', 'none'])],
             [(thumbnail_conv_filename, self._options(target_ext))])
         return thumbnail_conv_filename
 

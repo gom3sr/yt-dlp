@@ -8,6 +8,7 @@ from ..utils import (
     determine_ext,
     int_or_none,
     parse_duration,
+    unescapeHTML,
 )
 
 
@@ -104,6 +105,21 @@ class XVideosIE(InfoExtractor):
         'only_matching': True,
     }]
 
+    def _extract_original_title(self, webpage, video_id):
+        # The title lives inside the window.xv.conf JSON blob as a JSON string
+        # that also contains HTML entities (e.g. "curvil&iacute;nea").
+        raw_title = self._search_regex(
+            r'"video_title_ori"\s*:\s*"((?:[^"\\]|\\.)*)"',
+            webpage, 'original title', default=None)
+        if not raw_title:
+            return None
+
+        # Step 1: decode JSON escapes (\/ , \" , \uXXXX, ...)
+        title = self._parse_json(f'"{raw_title}"', video_id, fatal=False) or raw_title
+        # Step 2: decode HTML entities (&iacute; -> í, &#039; -> ', &amp; -> &, ...)
+        title = unescapeHTML(title)
+        return title.strip() or None
+
     def _real_extract(self, url):
         video_id = self._match_id(url)
         webpage = self._download_webpage(url, video_id)
@@ -112,11 +128,15 @@ class XVideosIE(InfoExtractor):
         if mobj:
             raise ExtractorError(f'{self.IE_NAME} said: {clean_html(mobj.group(1))}', expected=True)
 
-        title = self._html_search_regex(
+        title = self._extract_original_title(webpage, video_id) or self._html_search_regex(
             (r'<title>(?P<title>.+?)\s+-\s+XVID',
              r'setVideoTitle\s*\(\s*(["\'])(?P<title>(?:(?!\1).)+)\1'),
             webpage, 'title', default=None,
             group='title') or self._og_search_title(webpage)
+
+        creation_time = self._html_search_regex(
+            r'"uploadDate"\s*:\s*"([^"]+)"',
+            webpage, 'creation time', default=None)
 
         thumbnails = []
         for preference, thumbnail in enumerate(('', '169')):
@@ -168,6 +188,7 @@ class XVideosIE(InfoExtractor):
             'duration': duration,
             'thumbnails': thumbnails,
             'age_limit': 18,
+            'creation_time': creation_time,
         }
 
 
